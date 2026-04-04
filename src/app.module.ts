@@ -6,6 +6,8 @@ import { AppService } from './app.service';
 import { StudentsModule } from './students/students.module';
 import { VotesModule } from './votes/votes.module';
 import { ElectionModule } from './election/election.module';
+import { UsersModule } from './users/users.module';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { ElectionModule } from './election/election.module';
     StudentsModule,
     VotesModule,
     ElectionModule,
+    UsersModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

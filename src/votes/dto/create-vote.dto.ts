@@ -1,4 +1,10 @@
+import { IsString, IsIn } from 'class-validator';
+
 export class CreateVoteDto {
-  dni!: string;
-  option!: 'Lista 10' | 'Lista 15';
+  @IsString()
+  dni: string;
+
+  @IsString()
+  @IsIn(['Lista 10', 'Lista 15'])
+  option: string;
 }
