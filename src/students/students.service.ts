@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -33,11 +32,7 @@ export class StudentsService {
     const term = search?.trim();
 
     if (!term) {
-      return this.studentsRepository.find({
-        order: {
-          fullName: 'ASC',
-        },
-      });
+      return [];
     }
 
     return this.studentsRepository.find({
@@ -138,16 +133,17 @@ export class StudentsService {
       throw new NotFoundException('Alumno no encontrado');
     }
 
-    try {
-      await this.studentsRepository.remove(student);
-
+    if (!student.enabled) {
       return {
-        message: 'Alumno eliminado correctamente',
+        message: 'El alumno ya se encuentra dado de baja',
       };
-    } catch {
-      throw new BadRequestException(
-        'No se pudo eliminar el alumno. Es posible que tenga datos relacionados.',
-      );
     }
+
+    student.enabled = false;
+    await this.studentsRepository.save(student);
+
+    return {
+      message: 'Alumno dado de baja correctamente',
+    };
   }
 }

@@ -16,16 +16,46 @@ export class UsersService implements OnModuleInit {
   }
 
   async ensureDefaultAdmin() {
-    const username = 'admin';
-    const password = '123456';
+    const username = process.env.ADMIN_USERNAME;
+    const password = process.env.ADMIN_PASSWORD;
 
-    const existing = await this.usersRepository.findOne({
+    if (!username || !password) {
+      console.log(
+        '⚠️ ADMIN_USERNAME o ADMIN_PASSWORD no definidos. No se creó/actualizó el usuario administrador.',
+      );
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const existingUser = await this.usersRepository.findOne({
       where: { username },
     });
 
-    if (existing) return;
+    if (existingUser) {
+      existingUser.passwordHash = passwordHash;
+      existingUser.role = 'ADMIN';
+      existingUser.isActive = true;
 
-    const passwordHash = await bcrypt.hash(password, 10);
+      await this.usersRepository.save(existingUser);
+      console.log(`✅ Usuario ADMIN actualizado: ${username}`);
+      return;
+    }
+
+    const legacyAdmin = await this.usersRepository.findOne({
+      where: { username: 'admin' },
+    });
+
+    if (legacyAdmin) {
+      legacyAdmin.username = username;
+      legacyAdmin.passwordHash = passwordHash;
+      legacyAdmin.role = 'ADMIN';
+      legacyAdmin.isActive = true;
+
+      await this.usersRepository.save(legacyAdmin);
+      console.log(`✅ Usuario ADMIN migrado a: ${username}`);
+      return;
+    }
 
     const admin = this.usersRepository.create({
       username,
@@ -36,7 +66,7 @@ export class UsersService implements OnModuleInit {
 
     await this.usersRepository.save(admin);
 
-    console.log('✅ Usuario ADMIN creado: admin / 123456');
+    console.log(`✅ Usuario ADMIN creado: ${username}`);
   }
 
   async findByUsername(username: string) {

@@ -1,12 +1,17 @@
-import { Controller, Post, Body, Get, Res } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+/* eslint-disable @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+
+import { Controller, Post, Body, Get, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import * as path from 'path';
 import * as fs from 'fs';
 import { VotesService } from './votes.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
+import { AdminGuard } from '../auth/admin.guard';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-import PDFDocument from 'pdfkit';
+const PDFDocument = require('pdfkit');
 
 type VoteResult = {
   option: string;
@@ -22,22 +27,25 @@ export class VotesController {
     return this.votesService.create(createVoteDto);
   }
 
+  @UseGuards(AdminGuard)
   @Get('results')
   async getResults() {
     return this.votesService.getResults();
   }
 
+  @UseGuards(AdminGuard)
   @Get('stats')
   async getStats() {
     return this.votesService.getStats();
   }
 
+  @UseGuards(AdminGuard)
   @Get('acta')
   async generateActa(@Res() res: Response) {
     const results = (await this.votesService.getResults()) as VoteResult[];
     const stats = await this.votesService.getStats();
 
-    const doc: PDFKit.PDFDocument = new PDFDocument({
+    const doc = new PDFDocument({
       margin: 50,
       size: 'A4',
     });
