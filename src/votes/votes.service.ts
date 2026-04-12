@@ -1,6 +1,6 @@
 import {
-  Injectable,
   BadRequestException,
+  Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -31,10 +31,14 @@ export class VotesService {
       throw new BadRequestException('La votación está cerrada');
     }
 
-    const validOptions = ['Lista 10', 'Lista 15'];
+    const validOptions = [
+      'Lista N°1 Ayelen Ponce (presidente)',
+      'Lista N°7 Facundo Molina (presidente)',
+      'Lista N°10 Carolina Grachot (presidente)',
+    ];
 
     if (!validOptions.includes(option)) {
-      throw new BadRequestException('Opción de voto inválida');
+      throw new BadRequestException('Opción inválida');
     }
 
     const student = await this.studentsRepository.findOne({
@@ -46,15 +50,19 @@ export class VotesService {
     }
 
     if (!student.enabled) {
-      throw new BadRequestException('Alumno no habilitado para votar');
+      throw new BadRequestException('Alumno no habilitado');
     }
 
-    const existingVote = await this.votesRepository.findOne({
-      where: { student: { id: student.id } },
+    const existing = await this.votesRepository.findOne({
+      where: {
+        student: {
+          id: student.id,
+        },
+      },
     });
 
-    if (existingVote) {
-      throw new BadRequestException('El alumno ya emitió su voto');
+    if (existing) {
+      throw new BadRequestException('Ya votó');
     }
 
     const vote = this.votesRepository.create({
@@ -65,7 +73,7 @@ export class VotesService {
     return this.votesRepository.save(vote);
   }
 
-  async getResults() {
+  async getResults(): Promise<Array<{ option: string; total: string }>> {
     return this.votesRepository
       .createQueryBuilder('vote')
       .select('vote.option', 'option')

@@ -1,21 +1,27 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-require-imports */
 
-import { Controller, Post, Body, Get, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
-import * as path from 'path';
 import * as fs from 'fs';
+import * as path from 'path';
 import { VotesService } from './votes.service';
 import { CreateVoteDto } from './dto/create-vote.dto';
 import { AdminGuard } from '../auth/admin.guard';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const PDFDocument = require('pdfkit');
 
 type VoteResult = {
   option: string;
   total: string;
+};
+
+type StatsResult = {
+  totalStudents: number;
+  totalVotes: number;
+  participation: number;
 };
 
 @Controller('votes')
@@ -43,7 +49,7 @@ export class VotesController {
   @Get('acta')
   async generateActa(@Res() res: Response) {
     const results = (await this.votesService.getResults()) as VoteResult[];
-    const stats = await this.votesService.getStats();
+    const stats = (await this.votesService.getStats()) as StatsResult;
 
     const doc = new PDFDocument({
       margin: 50,
@@ -58,22 +64,22 @@ export class VotesController {
     const pageWidth = doc.page.width;
     const margin = 50;
 
-    const azulOscuro = '#0d47a1';
-    const azulMedio = '#1565c0';
-    const celeste = '#e3f2fd';
+    const negro = '#000000';
+    const rojo = '#b71c1c';
+    const rojoClaro = '#fdeaea';
     const grisTexto = '#37474f';
 
     const logoPath = path.join(
       process.cwd(),
       'src',
       'assets',
-      'logo-escuela.png',
+      'logo-torrent.png',
     );
     const hasLogo = fs.existsSync(logoPath);
 
     doc
       .roundedRect(margin, 40, pageWidth - margin * 2, 110, 12)
-      .fillAndStroke(celeste, azulMedio);
+      .fillAndStroke(rojoClaro, rojo);
 
     if (hasLogo) {
       doc.image(logoPath, margin + 12, 52, {
@@ -83,14 +89,14 @@ export class VotesController {
       });
     }
 
-    doc.fillColor(azulOscuro).fontSize(18).font('Helvetica-Bold');
+    doc.fillColor(negro).fontSize(18).font('Helvetica-Bold');
     doc.text('ACTA DE ELECCIÓN', 140, 58, {
       width: pageWidth - 200,
       align: 'center',
     });
 
     doc.fontSize(14).font('Helvetica-Bold');
-    doc.text('Escuela Técnica Valentín Virasoro', 140, 85, {
+    doc.text('Colegio Secundario "Dr. Juan Eusebio Torrent"', 140, 85, {
       width: pageWidth - 200,
       align: 'center',
     });
@@ -110,7 +116,7 @@ export class VotesController {
 
     doc.moveDown(1.5);
 
-    doc.fillColor(azulOscuro).fontSize(13).font('Helvetica-Bold');
+    doc.fillColor(rojo).fontSize(13).font('Helvetica-Bold');
     doc.text('1. Datos generales', { underline: true });
     doc.moveDown(0.8);
 
@@ -121,7 +127,7 @@ export class VotesController {
 
     doc.moveDown(1.5);
 
-    doc.fillColor(azulOscuro).fontSize(13).font('Helvetica-Bold');
+    doc.fillColor(rojo).fontSize(13).font('Helvetica-Bold');
     doc.text('2. Resultados por lista', { underline: true });
     doc.moveDown(0.8);
 
@@ -132,22 +138,24 @@ export class VotesController {
       const votosX = 420;
 
       doc
-        .roundedRect(boxX, boxY, boxWidth, 28, 8)
-        .fillAndStroke('#f5faff', '#bbdefb');
+        .roundedRect(boxX, boxY, boxWidth, 32, 8)
+        .fillAndStroke('#fff5f5', '#ef9a9a');
 
       doc
-        .fillColor(azulOscuro)
+        .fillColor(negro)
         .font('Helvetica-Bold')
-        .fontSize(12)
-        .text(r.option, 65, boxY + 8);
+        .fontSize(11)
+        .text(r.option, 65, boxY + 9, {
+          width: 330,
+        });
 
       doc
         .fillColor('#000000')
         .font('Helvetica')
         .fontSize(12)
-        .text(`${r.total} votos`, votosX, boxY + 8);
+        .text(`${r.total} votos`, votosX, boxY + 9);
 
-      doc.y = boxY + 28;
+      doc.y = boxY + 32;
       doc.moveDown(0.6);
     });
 
@@ -159,9 +167,10 @@ export class VotesController {
     );
 
     const first = sorted[0];
-    const second = sorted[1];
+    const maxVotes = first ? Number(first.total) : 0;
+    const winners = sorted.filter((item) => Number(item.total) === maxVotes);
 
-    doc.fillColor(azulOscuro).fontSize(13).font('Helvetica-Bold');
+    doc.fillColor(rojo).fontSize(13).font('Helvetica-Bold');
     doc.text('3. Resultado final', margin, doc.y, {
       underline: true,
       width: pageWidth - margin * 2,
@@ -171,7 +180,7 @@ export class VotesController {
     doc.fillColor('#000000').font('Helvetica').fontSize(12);
 
     if (first) {
-      if (second && Number(first.total) === Number(second.total)) {
+      if (winners.length > 1) {
         doc.text(
           'Se registra un empate entre las listas participantes.',
           margin,
@@ -225,7 +234,7 @@ export class VotesController {
       .fontSize(10)
       .fillColor(grisTexto)
       .text(
-        'Sistema de votación estudiantil · Escuela Técnica Valentín Virasoro',
+        'Sistema de votación estudiantil · Colegio Secundario "Dr. Juan Eusebio Torrent"',
         margin,
         doc.page.height - 50,
         {

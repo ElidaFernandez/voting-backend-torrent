@@ -9,7 +9,7 @@ import { AdminGuard } from './admin.guard';
   imports: [
     UsersModule,
     JwtModule.register({
-      secret: 'etvv_secret_2026',
+      secret: process.env.JWT_SECRET || 'super_secret_2026',
       signOptions: { expiresIn: '12h' },
     }),
   ],
