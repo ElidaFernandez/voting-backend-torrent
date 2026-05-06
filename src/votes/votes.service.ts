@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -11,7 +13,9 @@ import { CreateVoteDto } from './dto/create-vote.dto';
 import { ElectionService } from '../election/election.service';
 
 @Injectable()
-export class VotesService {
+export class VotesService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(VotesService.name);
+
   constructor(
     @InjectRepository(Vote)
     private readonly votesRepository: Repository<Vote>,
@@ -21,6 +25,25 @@ export class VotesService {
 
     private readonly electionService: ElectionService,
   ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    // Migración de datos: renombrar presidente de la Lista N°7
+    // (idempotente: si ya está aplicada no actualiza filas)
+    const result = await this.votesRepository
+      .createQueryBuilder()
+      .update(Vote)
+      .set({ option: 'Lista N°7 Paredes Priscila (presidente)' })
+      .where('option = :old', {
+        old: 'Lista N°7 Facundo Molina (presidente)',
+      })
+      .execute();
+
+    if (result.affected && result.affected > 0) {
+      this.logger.log(
+        `Migración Lista N°7: ${result.affected} voto(s) actualizado(s) al nuevo nombre.`,
+      );
+    }
+  }
 
   async create(createVoteDto: CreateVoteDto): Promise<Vote> {
     const { dni, option } = createVoteDto;
@@ -33,7 +56,7 @@ export class VotesService {
 
     const validOptions = [
       'Lista N°1 Ayelen Ponce (presidente)',
-      'Lista N°7 Facundo Molina (presidente)',
+      'Lista N°7 Paredes Priscila (presidente)',
       'Lista N°10 Carolina Grachot (presidente)',
     ];
 
